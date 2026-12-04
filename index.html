@@ -37,7 +37,7 @@ const WC=['#c9d3de','#ff9a3c','#b06aff'],AC=['#5f7491','#a8381f','#5a34a8'];
 // Cosmetics per tier: sword guard, edge highlight and glow, and the armor trim.
 const WG=['#b08a4a','#ffd060','#7af0ff'],WE=['#ffffff90','#fff2a0','#f0dcff'],WL=['','#ff6a1055','#a05aff66'],AE=['','#ffb040','#c080ff'];
 const ED={skel:{hp:22,sp:110,r:11,xp:6,g:3},cult:{hp:16,sp:70,r:11,xp:9,g:5},golem:{hp:95,sp:48,r:17,xp:25,g:14},
-  bat:{hp:9,sp:175,r:8,xp:4,g:2},bomber:{hp:14,sp:125,r:10,xp:7,g:4},wraith:{hp:26,sp:60,r:11,xp:12,g:7},boss:{hp:299,sp:62,r:24,g:90}};
+  bat:{hp:9,sp:175,r:8,xp:4,g:2},bomber:{hp:14,sp:125,r:10,xp:7,g:4},wraith:{hp:26,sp:60,r:11,xp:12,g:7},boss:{hp:622,sp:62,r:24,g:90}};
 const RL=[
  {id:'coin',n:'Lucky Coin',r:0,d:'+50% gold from drops.'},
  {id:'tome',n:'Scholars Tome',r:0,d:'+30% XP gained.'},
@@ -47,8 +47,8 @@ const RL=[
  {id:'ward',n:'Warding Charm',r:1,d:'Take 8% less damage.'},
  {id:'fury',n:'Fury Sigil',r:2,d:'+12% attack and +10% attack speed.',f:p=>{p.atk*=1.12;p.as*=1.1}},
  {id:'heart',n:'Iron Heart',r:2,d:'+40 Max HP, healed on purchase.',f:p=>{p.mhp+=40;p.hp+=40}},
- {id:'phoenix',n:'Phoenix Feather',r:3,d:'Once per run: when you would die, revive with half HP.'}];
-const RN=['Common','Rare','Epic','Legendary'],RC=['#b9b2a2','#5cb8ff','#c77dff','#ffb347'],PB=[70,150,364,460];
+ {id:'phoenix',n:'Phoenix Feather',r:3,d:'Revives you once, then crumbles. Can be bought again.'}];
+const RN=['Common','Rare','Epic','Legendary'],RC=['#b9b2a2','#5cb8ff','#c77dff','#ffb347'],PB=[70,150,364,690];
 // Per tier: weapon damage multiplier, damage-taken multiplier for armor, and the Max HP each armor tier adds.
 const WN=['Cinderfang','Emberbrand','Voidreaver'],AN=['Cinder Mail','Ember Aegis','Void Carapace'],TN=['pale steel','molten orange','void violet'],WM=[.95,1.15,1.35],AM=[1.04,.95,.89],AB=8,MT=2;
 const clean=n=>String(n||'').replace(/[^\w \-]/g,'').trim().slice(0,12),SK=['mhp','hp','atk','sp','as','xp','lvl','xpn','gold','pot','wt','at'];
@@ -177,6 +177,12 @@ class Dungeon{
     while(x0!==x1||y0!==y1){const e2=2*e;if(e2>-dy){e-=dy;x0+=sx}if(e2<dx){e+=dx;y0+=sy}
       if((x0!==x1||y0!==y1)&&this.wall(x0,y0))return false}
     return true}
+  // Exact tile walk along a straight line: any wall or closed gate it touches blocks it.
+  seen(x0,y0,x1,y1){let tx=x0/T|0,ty=y0/T|0;const ex=x1/T|0,ey=y1/T|0,dx=x1-x0,dy=y1-y0,sx=dx>0?1:-1,sy=dy>0?1:-1,ax=dx?Math.abs(T/dx):1e9,ay=dy?Math.abs(T/dy):1e9;
+    let nx=dx?((tx+(sx>0))*T-x0)/dx:1e9,ny=dy?((ty+(sy>0))*T-y0)/dy:1e9;
+    while(tx!==ex||ty!==ey){if(nx<ny){tx+=sx;nx+=ax}else{ty+=sy;ny+=ay}
+      if((tx!==ex||ty!==ey)&&this.wall(tx,ty))return false}
+    return true}
 }
 
 class Player{
@@ -233,7 +239,7 @@ function lit(c,col,sh,blur,...q){
 
 class Enemy{
   constructor(type,x,y,fl){const d=ED[type],bs=type==='boss',bi=bs?Math.min(2,((fl/10-1)/3)|0):0,bk=bs?3**(fl/10-1-3*bi):1,s=bs?bk*[1.9,7.6,19][bi]:1+.4*(fl-1);
-    this.bi=bi;this.dm=bs?bk*[1.82,3.25,5.2][bi]:1+.15*(fl-1);this.ls=bs?s:1+.2*(fl-1);this.rad=[110,135,120][bi];this.type=type;this.x=x;this.y=y;this.r=d.r;this.sp=d.sp*(1+.02*fl);
+    this.bi=bi;this.dm=bs?bk*[2.37,4.23,6.76][bi]:1+.15*(fl-1);this.ls=bs?s:1+.2*(fl-1);this.rad=[110,135,120][bi];this.type=type;this.x=x;this.y=y;this.r=d.r;this.sp=d.sp*(1+.02*fl);
     this.hp=this.mhp=Math.round(d.hp*(1+bi*.4)*s);this.s=s;this.vx=0;this.vy=0;this.cd=rr(.5,1.5);this.fl=0;this.aw=false;this.st=0;this.tm=0;this.ph=R()*9}
   hit(d,a,crit,G,by){
     by=by||G.p;this.hp-=d;this.fl=.1;if(this.type!=='boss')this.aw=true;const kb=this.type==='boss'?40:this.type==='golem'?120:320;this.vx=Math.cos(a)*kb;this.vy=Math.sin(a)*kb;
@@ -391,7 +397,7 @@ class Game{
     document.getElementById('mm').onclick=()=>this.showTitle();
     document.getElementById('pa').onclick=()=>{this.newRun(false);this.state='play';this.ui('')}}
   levelUp(){const p=this.p;p.xp-=p.xpn;p.lvl++;p.xpn=Math.round(20+p.lvl*16);this.snd.lvl();this.click=false;this.state='levelup';
-    const pool=[['+20 Max HP','Also heals fully',p=>{p.mhp+=20;p.hp=p.mhp}],['+25% Attack, -5% Attack Speed','Hit harder, swing a bit slower',p=>{p.atk*=1.25;p.as*=.95}],['+12% Move Speed','Run faster',p=>p.sp*=1.12],['+20% Attack Speed, -5% Attack','Swing quicker, hit slightly softer',p=>{p.as*=1.2;p.atk*=.95}]];
+    const pool=[['+20 Max HP','Also heals fully',p=>{p.mhp+=20;p.hp=p.mhp}],['+25% Attack, -10% Attack Speed','Hit harder, swing a bit slower',p=>{p.atk*=1.25;p.as*=.9}],['+12% Move Speed','Run faster',p=>p.sp*=1.12],['+20% Attack Speed, -10% Attack','Swing quicker, hit slightly softer',p=>{p.as*=1.2;p.atk*=.9}]];
     pool.sort(()=>R()-.5);this.ch=pool.slice(0,3);
     this.ui('<h2>Level '+p.lvl+'</h2><p>Choose an upgrade (or press 1-3)</p>'+this.ch.map((u,i)=>'<button class="cd" data-i="'+i+'"><b>'+u[0]+'</b><br><small>'+u[1]+'</small></button>').join(''));
     document.querySelectorAll('.cd').forEach(b=>b.onclick=()=>this.pick(+b.dataset.i))}
@@ -479,7 +485,7 @@ class Game{
     if(this.mp&&!this.host){this.send(this.cn,{t:'sl',x:p.x,y:p.y,a:p.sa,wt:p.wt,atk:p.atk,c:crit?1:0});return}
     this.strike(p,p.x,p.y,p.sa,p.wt,p.atk,crit)}
   strike(by,x,y,sa,wt,atk,crit){const rng=64+wt*3,fo=this.fxOn;this.fxOn=this.mp&&this.host;
-    const inArc=(o,rad)=>{const dx=o.x-x,dy=o.y-14-y,d=Math.hypot(dx,dy);if(d>rng+rad)return false;let da=Math.abs(Math.atan2(dy,dx)-sa);da=Math.min(da,TAU-da);return da<1.2||d<rad+16};
+    const inArc=(o,rad)=>{const dx=o.x-x,dy=o.y-14-y,d=Math.hypot(dx,dy);if(d>rng+rad)return false;let da=Math.abs(Math.atan2(dy,dx)-sa);da=Math.min(da,TAU-da);return(da<1.2||d<rad+16)&&this.d.seen(x,y,o.x,o.y)};
     for(const e of this.en)if(inArc(e,e.r))e.hit(Math.round(atk*WM[wt]*rr(.9,1.1))*(crit?2:1),Math.atan2(e.y-y,e.x-x),crit,this,by);
     for(const c of this.crates)if(c.hp>0&&inArc(c,14)){c.hp=0;this.snd.hit();this.burst(c.x,c.y-10,14,'#8a5a2a',220,.6,400);
       if(R()<.5)this.orbs.push({x:c.x,y:c.y,vx:0,vy:-60,k:'g',v:ri(1,3)});if(R()<.1)this.items.push({x:c.x,y:c.y,k:'potion'})}
